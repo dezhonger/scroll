@@ -9,11 +9,12 @@ Scroll is a Chrome/Firefox extension that adds a navigation sidebar to AI chat i
 ```bash
 npm run dev        # Vite dev server with HMR
 npm run build      # Production build to dist/
+npm run build:local-chrome  # Build and sync to the local macOS Chrome directory
 npm run build:firefox  # Build for Firefox to dist-firefox/
 npm run typecheck  # TypeScript type checking
 ```
 
-Load `dist/` as an unpacked extension in Chrome (`chrome://extensions` with Developer Mode enabled).
+For this workspace's Chrome installation and the required loading path in handoffs, follow [AGENTS.md](AGENTS.md).
 
 ## Architecture
 

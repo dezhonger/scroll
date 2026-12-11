@@ -2,6 +2,7 @@ import { Heading, HeadingPart, Provider, Turn } from '../types';
 import { serializeNodeToMarkdown } from '../lib/markdownUtil';
 import { inferChatGptOutlineLevels } from './chatgptHeadingLevels';
 import { findAssistantMessageStarts, getDatedTitleDate } from './chatgptMessageBoundaries';
+import { findScheduledResult, getScheduledTaskId } from './chatgptScheduled';
 
 const getHeadingParts = (node: Node): HeadingPart[] => {
     if (node.nodeType === Node.TEXT_NODE) {
@@ -175,6 +176,23 @@ export const chatgpt: Provider = {
     isMatch: () => window.location.hostname.includes('chatgpt') || window.location.hostname.includes('openai'),
     scrollContainerSelector: 'main, main div[class*="overflow-y-auto"]',
     getTurns: (container: HTMLElement): Turn[] => {
+        const taskId = getScheduledTaskId();
+        if (taskId) {
+            const report = findScheduledResult(container);
+            if (!report) return [];
+            const messageId = report.closest('[data-chatgpt-selection-message-id]')
+                ?.getAttribute('data-chatgpt-selection-message-id');
+            const id = `gpt-scheduled-${taskId}:${messageId || 'latest'}`;
+            return [{
+                id,
+                turnId: id,
+                role: 'assistant',
+                element: report,
+                text: (report.innerText || '').trim(),
+                headings: getHeadings(report),
+            }];
+        }
+
         if (container.querySelector('[data-turn-key]')) {
             return getCurrentTurns(container);
         }

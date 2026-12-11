@@ -3,14 +3,14 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import Sidebar from './components/Sidebar';
 import { Toast } from './components/Toast';
 import { useChatTurns } from './hooks/useChatTurns';
+import { getScheduledTaskId } from './providers/chatgptScheduled';
 
 /** Check if the current URL is an active chat page (not settings, home, etc.) */
 function checkIsChatPage(providerName: string): boolean {
   const path = window.location.pathname;
   switch (providerName) {
     case 'chatgpt':
-      // /c/{id} or /g/{id} (GPT chats)
-      return /^\/(c|g)\//.test(path);
+      return /^\/(c|g)\//.test(path) || !!getScheduledTaskId();
     case 'claude':
       // /chat/{id}
       return /^\/chat\//.test(path);
@@ -60,7 +60,9 @@ const App = () => {
     };
   }, [isProviderSupported, updateChatPageStatus]);
 
-  const showSidebar = isProviderSupported && isChatPage;
+  const scheduledTaskId = provider?.name === 'chatgpt' ? getScheduledTaskId() : null;
+  const scheduledRun = scheduledTaskId ? turns[0] : undefined;
+  const showSidebar = isProviderSupported && isChatPage && (!scheduledTaskId || !!scheduledRun);
 
   useEffect(() => {
     if (!showSidebar) setIsSidebarOpen(false);
@@ -89,6 +91,7 @@ const App = () => {
       {showSidebar && (
         <ErrorBoundary>
           <Sidebar
+            key={scheduledRun?.id}
             turns={turns}
             providerName={provider?.name || 'unknown'}
             container={container}

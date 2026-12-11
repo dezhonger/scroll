@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { Provider, Turn } from '../types';
 import { chatgpt } from '../providers/chatgpt';
+import { findScheduledResult, getScheduledTaskId } from '../providers/chatgptScheduled';
 import { claude } from '../providers/claude';
 import { gemini } from '../providers/gemini';
 
@@ -47,6 +48,11 @@ export function useChatTurns() {
 
     const findContainer = useCallback(() => {
         if (!provider) return null;
+
+        if (provider.name === 'chatgpt' && getScheduledTaskId()) {
+            const report = findScheduledResult(document.querySelector('main') || document);
+            return report?.closest<HTMLElement>('.overflow-y-auto') || null;
+        }
 
         const turnSelector = TURN_SELECTORS[provider.name];
         const hasAnyTurns = hasTurns(provider, document);

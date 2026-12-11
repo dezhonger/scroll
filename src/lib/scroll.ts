@@ -1,9 +1,13 @@
+import { expandScheduledResultFor, getScheduledTaskId } from '../providers/chatgptScheduled';
+
 const SCROLL_OFFSET = 24;
 const SCROLL_DURATION = 700;
 const INSTANT_JUMP_VIEWPORTS = 1.5;
 const CHATGPT_ALIGNMENT_TIMEOUT = 700;
 const ALIGNMENT_SETTLE_TIME = 100;
 const MAX_LAYOUT_CORRECTIONS = 2;
+
+const getScrollPageKey = () => getScheduledTaskId() ? location.pathname + location.search : location.pathname;
 
 let activeNavigation: AbortController | undefined;
 
@@ -114,7 +118,7 @@ const scrollToChatGptTarget = (
   resolveTarget: () => HTMLElement | null,
   targetPosition: number,
   navigation: AbortController,
-  chatPath: string,
+  pageKey: string,
 ) => {
   container.scrollTo({ top: targetPosition, behavior: 'instant' });
   const startedAt = performance.now();
@@ -123,7 +127,7 @@ const scrollToChatGptTarget = (
 
   const align = (now: number) => {
     if (navigation.signal.aborted) return;
-    if (!container.isConnected || location.pathname !== chatPath || now - startedAt >= CHATGPT_ALIGNMENT_TIMEOUT) {
+    if (!container.isConnected || getScrollPageKey() !== pageKey || now - startedAt >= CHATGPT_ALIGNMENT_TIMEOUT) {
       navigation.abort();
       return;
     }
@@ -157,12 +161,12 @@ const scrollToChatGptTarget = (
   window.requestAnimationFrame(align);
 };
 
-const smoothScroll = (container: HTMLElement, position: number, navigation: AbortController, chatPath: string) => {
+const smoothScroll = (container: HTMLElement, position: number, navigation: AbortController, pageKey: string) => {
   const start = container.scrollTop;
   const startedAt = performance.now();
   const step = (now: number) => {
     if (navigation.signal.aborted) return;
-    if (!container.isConnected || location.pathname !== chatPath) {
+    if (!container.isConnected || getScrollPageKey() !== pageKey) {
       navigation.abort();
       return;
     }
@@ -189,24 +193,36 @@ export const scrollToElement = (
   { instant, navigation = startScrollNavigation() }: { instant?: boolean; navigation?: AbortController } = {},
 ) => {
   if (navigation.signal.aborted) return;
-  if (!element.isConnected) {
-    navigation.abort();
+  const pageKey = getScrollPageKey();
+  const isChatGpt = location.hostname.includes('chatgpt') || location.hostname.includes('openai');
+  const isScheduled = isChatGpt && !!getScheduledTaskId();
+
+  const scroll = () => {
+    if (navigation.signal.aborted) return;
+    if (!element.isConnected || getScrollPageKey() !== pageKey) {
+      navigation.abort();
+      return;
+    }
+
+    const container = findScrollContainer(element);
+    const target = computeTargetPosition(element, container);
+    const resolveTarget = isScheduled ? () => element.isConnected ? element : null
+      : isChatGpt ? getChatGptTarget(element, container) : null;
+
+    if (resolveTarget) {
+      scrollToChatGptTarget(container, resolveTarget, target, navigation, pageKey);
+    } else if (instant || Math.abs(container.scrollTop - target) > container.clientHeight * INSTANT_JUMP_VIEWPORTS
+        || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      container.scrollTo({ top: target, behavior: 'instant' });
+      navigation.abort();
+    } else {
+      smoothScroll(container, target, navigation, pageKey);
+    }
+  };
+
+  if (isScheduled && element.isConnected && expandScheduledResultFor(element)) {
+    window.requestAnimationFrame(scroll);
     return;
   }
-
-  const container = findScrollContainer(element);
-  const target = computeTargetPosition(element, container);
-  const chatPath = location.pathname;
-  const resolveTarget = location.hostname.includes('chatgpt') || location.hostname.includes('openai')
-    ? getChatGptTarget(element, container) : null;
-
-  if (resolveTarget) {
-    scrollToChatGptTarget(container, resolveTarget, target, navigation, chatPath);
-  } else if (instant || Math.abs(container.scrollTop - target) > container.clientHeight * INSTANT_JUMP_VIEWPORTS
-      || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    container.scrollTo({ top: target, behavior: 'instant' });
-    navigation.abort();
-  } else {
-    smoothScroll(container, target, navigation, chatPath);
-  }
+  scroll();
 };

@@ -23,6 +23,8 @@ npm run build
 
 Load `dist/` as an unpacked extension in Chrome (`chrome://extensions` > Developer Mode > Load Unpacked).
 
+For this workspace's macOS installation, follow the [local Chrome build and loading workflow](AGENTS.md).
+
 For Firefox:
 
 ```bash

@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:local-chrome": "npm run build && node scripts/sync-local-chrome.mjs",
     "build:firefox": "vite build && node scripts/build-firefox.mjs",
     "build:all": "vite build && node scripts/build-firefox.mjs",
     "firefox:run": "web-ext run -s dist-firefox",
